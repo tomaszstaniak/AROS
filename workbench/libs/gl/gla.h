@@ -106,6 +106,20 @@ typedef APTR GLADrawable;
 #define GLA_ContextMajorVersion (GLA_Dummy + 0x0041)
 #define GLA_ContextMinorVersion (GLA_Dummy + 0x0042)
 
+/*
+ * GLA_ShareContext: a context whose textures, buffers, shaders and programs
+ *                   the new context shares; it then uses that context's pipe
+ *                   screen.
+ */
+#define GLA_ShareContext        (GLA_Dummy + 0x0044)
+
+/*
+ * GLA_ShareScreen:  a context whose pipe screen the new context uses without
+ *                   sharing its objects, so that drawables made for one
+ *                   (glACreateDrawable) can be bound to the other.
+ */
+#define GLA_ShareScreen         (GLA_Dummy + 0x0045)
+
 #define GLA_PROFILE_COMPAT      0
 #define GLA_PROFILE_CORE        1
 #define GLA_PROFILE_ES1         2
