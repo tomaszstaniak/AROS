@@ -328,6 +328,13 @@ VOID MESA3DGLRecalculateBufferWidthHeight(struct mesa3dgl_drawable * d)
  * and layer. */
 VOID MESA3DGLFreeTarget(struct mesa3dgl_drawable * d)
 {
+    /* A window's frames may be on a display plane of the driver's (the DCP
+     * layer): it goes with the target. ReleasePipeRastPort came with
+     * gallium.library 26.1. */
+    if (d->driver && d->visible_rp && !d->offscreen_layer &&
+        (GalliumBase->lib_Version > 26 ||
+         (GalliumBase->lib_Version == 26 && GalliumBase->lib_Revision >= 1)))
+        ReleasePipeRastPort(d->driver, d->visible_rp);
     if (d->visible_rp && d->visible_rp != (d->offscreen_layer ? d->offscreen_layer->rp : NULL))
         FreeRastPort(d->visible_rp);
     d->visible_rp = NULL;
