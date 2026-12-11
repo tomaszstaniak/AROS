@@ -14,6 +14,8 @@
 #include "util/u_inlines.h"
 
 
+#include <graphics/clip.h>
+#include <graphics/rastport.h>
 #include <proto/exec.h>
 #include <proto/gallium.h>
 
@@ -107,9 +109,30 @@
             /* gallium.library tries the whole-window DisplayResourceRP method
              * first (vc4 presents zero-copy there) and falls back to the
              * per-cliprect DisplayResource loop (softpipe). */
-            BltPipeResourceRastPort(d->driver, d->framebuffer->render_resource, 0, 0,
-                d->visible_rp, d->left, d->top,
-                d->framebuffer->width, d->framebuffer->height);
+            /* The frame has the size the drawing area had when it was
+             * rendered. After the window has shrunk it is larger than the
+             * area is now, and the blit is clipped to the layer only: keep
+             * it off the right and bottom border. */
+            LONG width = d->framebuffer->width;
+            LONG height = d->framebuffer->height;
+            struct Layer *layer = d->visible_rp->Layer;
+
+            if (layer)
+            {
+                LONG areawidth = (layer->bounds.MaxX - layer->bounds.MinX + 1)
+                    - d->left - d->right;
+                LONG areaheight = (layer->bounds.MaxY - layer->bounds.MinY + 1)
+                    - d->top - d->bottom;
+
+                if (width > areawidth)
+                    width = areawidth;
+                if (height > areaheight)
+                    height = areaheight;
+            }
+
+            if (width > 0 && height > 0)
+                BltPipeResourceRastPort(d->driver, d->framebuffer->render_resource, 0, 0,
+                    d->visible_rp, d->left, d->top, width, height);
         }
     }
 
