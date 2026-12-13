@@ -4,6 +4,7 @@
 #include <proto/oop.h>
 #include <proto/exec.h>
 #include "virgl_intern.h"
+#include "virgl_telemetry.h"
 static int HiddVirgl_InitLib(LIBBASETYPEPTR LIBBASE)
 {
     LIBBASE->sd.UtilityBase=OpenLibrary("utility.library",0);
@@ -11,7 +12,10 @@ static int HiddVirgl_InitLib(LIBBASETYPEPTR LIBBASE)
     avgl_registry_init(&LIBBASE->sd.registry);
     LIBBASE->sd.CyberGfxBase=OpenLibrary("cybergraphics.library",0);
     LIBBASE->sd.hiddGalliumAB=OOP_ObtainAttrBase(IID_Hidd_Gallium);
-    if(LIBBASE->sd.UtilityBase && LIBBASE->sd.CyberGfxBase && LIBBASE->sd.hiddGalliumAB)return TRUE;
+    if(LIBBASE->sd.UtilityBase && LIBBASE->sd.CyberGfxBase && LIBBASE->sd.hiddGalliumAB){
+        avgl_telemetry_start(&LIBBASE->sd);
+        return TRUE;
+    }
     if(LIBBASE->sd.hiddGalliumAB){OOP_ReleaseAttrBase(IID_Hidd_Gallium);LIBBASE->sd.hiddGalliumAB=0;}
     if(LIBBASE->sd.CyberGfxBase){CloseLibrary(LIBBASE->sd.CyberGfxBase);LIBBASE->sd.CyberGfxBase=NULL;}
     if(LIBBASE->sd.UtilityBase){CloseLibrary(LIBBASE->sd.UtilityBase);LIBBASE->sd.UtilityBase=NULL;}
@@ -23,6 +27,7 @@ static int HiddVirgl_ExpungeGuard(LIBBASETYPEPTR LIBBASE)
 }
 static int HiddVirgl_ExpungeLib(LIBBASETYPEPTR LIBBASE)
 {
+    avgl_telemetry_stop(&LIBBASE->sd);
     if(LIBBASE->sd.hiddGalliumAB)OOP_ReleaseAttrBase(IID_Hidd_Gallium);
     if(LIBBASE->sd.CyberGfxBase)CloseLibrary(LIBBASE->sd.CyberGfxBase);
     if(LIBBASE->sd.UtilityBase)CloseLibrary(LIBBASE->sd.UtilityBase);

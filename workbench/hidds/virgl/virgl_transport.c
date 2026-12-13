@@ -7,6 +7,7 @@
 #include "virgl_transport.h"
 #include "virgl_native.h"
 #include "virgl_stats.h"
+#include "virgl_telemetry.h"
 static OOP_MethodID method(ULONG i){return OOP_GetMethodID(IID_Hidd_VirtioGPU,i);}
 struct avgl_activity avgl_activity;
 void avgl_manager_init(struct avgl_manager *m,struct Library *u)
@@ -38,7 +39,7 @@ static BOOL command(struct avgl_transport *s,const void *p,ULONG n,ULONG type,UL
     __atomic_fetch_add(&avgl_activity.finished,1,__ATOMIC_RELAXED);
     __atomic_fetch_sub(&avgl_activity.running,1,__ATOMIC_RELAXED);
     /* The watcher said that the host is slow; this is the answer. */
-    if(ok && avgl_activity.told){avgl_activity.told=FALSE;avgl_report("virgl");}
+    if(ok && avgl_activity.told){avgl_activity.told=FALSE;AVGL_COUNT(late_replies);avgl_report("virgl");}
     avgl_stat_add(AVGL_ST_COMMAND,t,n);
     return ok;
 }
@@ -56,9 +57,10 @@ BOOL avgl_command(struct avgl_transport *s,const void *p,ULONG n,ULONG type,ULON
     BOOL ok=command(s,p,n,type,sizeof(reply),&reply);
     if(ok){
         *got=sizeof(reply);
-        if(((const struct gpu_header*)p)->type==GPU_RESOURCE_CREATE_3D)s->resources_live++;
+        if(((const struct gpu_header*)p)->type==GPU_RESOURCE_CREATE_3D){s->resources_live++;AVGL_COUNT(resources_live);}
     }else if(avgl_busy(s)){
         /* Not a refusal: the host did not answer within the limit. */
+        if(!avgl_activity.gave_up)AVGL_COUNT(host_stops);
         avgl_activity.gave_up=TRUE;
         avgl_report("virgl: stopped, the host did not answer");
     }
@@ -68,7 +70,9 @@ BOOL avgl_cleanup_command(struct avgl_transport *s,const void *p,ULONG n)
 {
     struct gpu_header reply;
     BOOL ok=command(s,p,n,GPU_OK_NODATA,sizeof(reply),&reply);
-    if(ok && ((const struct gpu_header*)p)->type==GPU_RESOURCE_UNREF && s->resources_live)s->resources_live--;
+    if(ok && ((const struct gpu_header*)p)->type==GPU_RESOURCE_UNREF && s->resources_live){
+        s->resources_live--;AVGL_UNCOUNT(resources_live);
+    }
     return ok;
 }
 ULONG avgl_resource_id(struct avgl_transport *s)
@@ -119,6 +123,7 @@ BOOL avgl_close(struct avgl_transport *s)
     if(!s->service)return TRUE;
     if(s->context_created){
         struct gpu_header req={.type=GPU_CTX_DESTROY,.context=s->context},reply;
+        AVGL_UNCOUNT(contexts_live);
         if(!command(s,&req,sizeof(req),GPU_OK_NODATA,sizeof(reply),&reply))s->failed=TRUE;
     }
     /* Resources that could not be cleaned up stay with the owner's identity
@@ -179,9 +184,11 @@ BOOL avgl_open(struct avgl_transport *s,struct avgl_manager *m)
         m->error="host refused a VirGL context";goto fail;
     }
     s->context_created=TRUE;
+    AVGL_COUNT(contexts_live);
     m->error=NULL;
     return TRUE;
 fail:
+    AVGL_COUNT(open_failures);
     if(avgl_busy(s))m->error="host is busy with an earlier command";
     avgl_close(s);
     return FALSE;

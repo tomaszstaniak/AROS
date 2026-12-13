@@ -12,6 +12,7 @@ static struct SignalSemaphore lock;
 static BOOL ready, tried;
 static ULONG frequency;
 static struct { UQUAD ticks, bytes; ULONG count; } stats[AVGL_ST_COUNT];
+static struct { UQUAD bytes; ULONG count; } totals[AVGL_ST_COUNT];
 static const char *const names[AVGL_ST_COUNT] = {
     "command", "submit", "put", "get", "create", "present", "present-read", "present-copy"
 };
@@ -49,6 +50,18 @@ void avgl_stat_add(enum avgl_stat which, UQUAD begin, ULONG bytes)
     stats[which].ticks += end - begin;
     stats[which].bytes += bytes;
     stats[which].count++;
+    totals[which].bytes += bytes;
+    totals[which].count++;
+    ReleaseSemaphore(&lock);
+}
+void avgl_stat_total(enum avgl_stat which, ULONG *count, UQUAD *bytes)
+{
+    *count = 0;
+    *bytes = 0;
+    if (!ready || which >= AVGL_ST_COUNT) return;
+    ObtainSemaphoreShared(&lock);
+    *count = totals[which].count;
+    *bytes = totals[which].bytes;
     ReleaseSemaphore(&lock);
 }
 void avgl_stat_report(const char *why)

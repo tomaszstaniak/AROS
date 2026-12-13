@@ -17,6 +17,7 @@
 #include "virgl/virgl_resource.h"
 #include "virgl_winsys_aros.h"
 #include "virgl_intern.h"
+#include "virgl_telemetry.h"
 #define CyberGfxBase (SD(cl)->CyberGfxBase)
 #define UtilityBase (SD(cl)->UtilityBase)
 #undef HiddGalliumAttrBase
@@ -38,6 +39,7 @@ void avgl_report(const char *status)
 static void report_softpipe(const char *why)
 {
     static const char head[]="softpipe: ";
+    AVGL_COUNT(fallbacks);
     char text[128];
     ULONG n=0;
     for(const char *c=head;*c;c++)text[n++]=*c;
@@ -48,6 +50,7 @@ static void report_softpipe(const char *why)
 /* The winsys and the screen for this object; call with screen_lock held. */
 static struct pipe_screen *create_screen(OOP_Class *cl,struct HiddGalliumVirglData *d)
 {
+    avgl_telemetry_start(SD(cl));
     if(!d->winsys && !d->screen && d->factory.module){
         d->winsys=avgl_winsys_create(&d->winsys,&d->factory,&d->manager,&SD(cl)->registry);
         if(d->winsys){

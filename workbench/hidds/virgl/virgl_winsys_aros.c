@@ -18,6 +18,7 @@
 #include "virgl_transport.h"
 #include "virgl_native.h"
 #include "virgl_registry.h"
+#include "virgl_telemetry.h"
 #include "virgl_stats.h"
 
 struct avgl_ws;
@@ -448,7 +449,10 @@ static void watcher(void)
          * say so, and say when it is over. */
         done=avgl_activity.finished;
         if(avgl_activity.running && done==registry->seen){
-            if(++registry->same==3){avgl_activity.told=TRUE;avgl_report("virgl: waiting for the host (more than 3 s)");}
+            if(++registry->same==3){
+                avgl_activity.told=TRUE;AVGL_COUNT(host_waits);
+                avgl_report("virgl: waiting for the host (more than 3 s)");
+            }
         }else{
             registry->same=0;registry->seen=done;
         }

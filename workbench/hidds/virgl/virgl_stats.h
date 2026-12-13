@@ -18,4 +18,7 @@ enum avgl_stat {
 UQUAD avgl_stat_now(void);
 void avgl_stat_add(enum avgl_stat which, UQUAD start, ULONG bytes);
 void avgl_stat_report(const char *why);
+/* Totals since the driver started, never reset (the timing above is reset
+ * at each report); for the telemetry object. */
+void avgl_stat_total(enum avgl_stat which, ULONG *count, UQUAD *bytes);
 #endif
